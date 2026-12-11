@@ -1,10 +1,1040 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-    <title>My First Website</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SUPRA MK4 | V12 Engine Explorer</title>
+
+<style>
+:root{--bg:#070a10;--panel:rgba(8,13,20,.94);--orange:#ff7028;--cyan:#39d9ed}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Arial;color:#edf3f7}
+#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.top{position:fixed;z-index:3;top:0;left:0;right:0;height:58px;padding:9px 15px;background:linear-gradient(90deg,#05080df5,#05080d88);border-bottom:1px solid #ffffff20;pointer-events:none}
+.brand{font-size:15px;letter-spacing:1.4px;color:#ff7540;font-weight:700}
+.sub{font-size:10px;color:#9aa9b6;margin-top:4px;letter-spacing:1px}
+.hints{position:fixed;z-index:3;left:13px;top:73px;padding:10px 12px;background:var(--panel);border:1px solid #293744;border-radius:8px;font-size:11px;line-height:1.7;color:#c5d0d9;pointer-events:none}
+.stats{position:fixed;z-index:3;right:15px;top:72px;text-align:right;background:#05090e99;padding:8px 10px;border-radius:7px;font-size:11px;line-height:1.8;pointer-events:none}
+.stats b{color:var(--orange);font-weight:600}.stats .cyan{color:var(--cyan)}
+.bottom{position:fixed;z-index:4;left:12px;right:12px;bottom:13px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;pointer-events:none}
+.controls,.dash,.throttle{pointer-events:auto;background:var(--panel);border:1px solid #344351;border-radius:11px;box-shadow:0 8px 28px #0008}
+.controls{display:flex;gap:6px;padding:7px;flex-wrap:wrap}
+button{font-weight:700;letter-spacing:.3px;color:#eaf0f5;background:linear-gradient(#34404c,#202a34);border:1px solid #657482;border-radius:7px;padding:10px 13px;font-size:11px;min-width:66px;cursor:pointer}
+button:active{transform:translateY(1px);filter:brightness(1.3)}
+button.active{background:linear-gradient(#a34a25,#632b1a);border-color:#ff8b4b}
+.dash{position:absolute;left:50%;transform:translateX(-50%);bottom:0;min-width:265px;padding:10px 15px;display:grid;grid-template-columns:1fr 1fr 48px;gap:12px;align-items:center}
+.metric small{display:block;color:#9aa9b6;font-size:10px;letter-spacing:.8px}
+.metric strong{display:block;font-size:25px;font-weight:500;margin-top:2px}
+.metric em{font-style:normal;color:var(--cyan);font-size:10px}
+.gear{width:43px;height:43px;border:2px solid #efb94a;color:#ffd45d;border-radius:50%;display:grid;place-items:center;font-size:23px}
+.throttle{width:145px;padding:9px 10px}
+.throttle label{font-size:10px;color:#c7d2dc;display:block;margin-bottom:8px}
+.throttle input{width:100%;accent-color:var(--orange)}
+#rpmbar{position:fixed;z-index:2;left:12px;right:12px;bottom:5px;height:3px;background:#29343d;border-radius:4px;overflow:hidden;pointer-events:none}
+#rpmfill{height:100%;width:0;background:linear-gradient(90deg,#13df98,#e9c44d,#f04438)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#070b10;z-index:10;color:#dce7ee;text-align:center}
+#loading span{color:var(--orange);font-size:12px;display:block;margin-top:9px}
+@media(max-width:700px){
+ .hints{font-size:9px;top:67px}.stats{top:67px;font-size:9px}
+ .bottom{bottom:13px;flex-wrap:wrap;align-items:flex-end}
+ .controls{max-width:100%;gap:4px}
+ .controls button{padding:9px 8px;min-width:56px;font-size:9px}
+ .dash{position:relative;left:auto;bottom:auto;transform:none;order:3;margin:0 auto;min-width:235px;padding:7px 10px}
+ .dash .metric strong{font-size:20px}.throttle{width:120px}.brand{font-size:13px}
+}
+</style>
 </head>
+
 <body>
-    <h1>Hello World!</h1>
-    <p>This is my first website!</p>
+<div id="loading">INITIALIZING V12 ENGINE EXPLORER<span>Building engine assembly…</span></div>
+<canvas id="scene"></canvas>
+
+<header class="top">
+ <div class="brand">SUPRA MK4 / V12 ENGINE EXPLORER</div>
+ <div class="sub">12-CYLINDER V ENGINE • EXPLODED ASSEMBLY • MOVING INTERNAL MECHANISM</div>
+</header>
+
+<div class="hints">
+ CAMERA: DRAG TO ORBIT<br>
+ ZOOM: PINCH / SCROLL<br>
+ PAN: TWO-FINGER DRAG<br>
+ W / ↑: ACCELERATE<br>
+ 12 CYLINDERS • 2 BANKS
+</div>
+
+<div class="stats">
+ <div><b id="temp">TEMP 78 °C</b></div>
+ <div class="cyan" id="fuel">FUEL 0.0 L/hr</div>
+ <div id="boost">BOOST 0.0 bar</div>
+</div>
+
+<div class="bottom">
+ <div class="controls">
+  <button id="start" class="active">START</button>
+  <button id="stop">STOP</button>
+  <button id="explode">EXPLODE</button>
+  <button id="xray">X-RAY</button>
+  <button id="sound" class="active">SOUND ON</button>
+  <button id="reset">RESET VIEW</button>
+ </div>
+
+ <div class="dash">
+  <div class="metric"><small>RPM</small><strong id="rpm">0</strong><em id="speed">0 KM/H</em></div>
+  <div class="metric"><small>ENGINE LOAD</small><strong id="load">0%</strong><em id="boostsmall">BOOST 0.0 bar</em></div>
+  <div class="gear" id="gear">N</div>
+ </div>
+
+ <div class="throttle">
+  <label for="throttle">THROTTLE <b id="thval">0%</b></label>
+  <input id="throttle" type="range" min="0" max="100" value="0">
+ </div>
+</div>
+
+<div id="rpmbar"><div id="rpmfill"></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+/* =====================================================
+   RENDERER
+===================================================== */
+
+const canvas=document.querySelector('#scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070a10);
+scene.fog=new THREE.Fog(0x070a10,14,30);
+
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);
+camera.position.set(7.8,5.4,11.5);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,.65,0);
+controls.enableDamping=true;
+controls.dampingFactor=.055;
+controls.minDistance=5;
+controls.maxDistance=20;
+controls.maxPolarAngle=Math.PI*.86;
+controls.update();
+
+/* =====================================================
+   LIGHTING
+===================================================== */
+
+scene.add(new THREE.HemisphereLight(0xc7ddf2,0x20252b,2.1));
+
+const key=new THREE.DirectionalLight(0xffffff,3.5);
+key.position.set(5,9,7);
+key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);
+scene.add(key);
+
+const rim=new THREE.DirectionalLight(0x70bfff,2.5);
+rim.position.set(-7,5,-5);
+scene.add(rim);
+
+const warm=new THREE.PointLight(0xff7135,65,12);
+warm.position.set(0,2.5,5);
+scene.add(warm);
+
+/* =====================================================
+   MATERIALS
+===================================================== */
+
+const mat=(color,metalness=.4,roughness=.35)=>new THREE.MeshStandardMaterial({
+ color,metalness,roughness
+});
+
+const iron=mat(0x707b84,.92,.27);
+const dark=mat(0x171e26,.85,.31);
+const alloy=mat(0xbcc6cd,.96,.2);
+const chrome=mat(0xe4e9ec,.98,.15);
+const red=mat(0x9f2028,.86,.24);
+const redDark=mat(0x4b1118,.8,.28);
+const black=mat(0x090e14,.5,.43);
+const gold=mat(0xc39a52,.82,.24);
+const rubber=mat(0x101419,.1,.8);
+const linerMat=mat(0x66747e,.96,.22);
+const pistonMat=mat(0xcbd3d8,.97,.18);
+const ringMat=mat(0x333d46,.96,.19);
+const rodMat=mat(0xa4b0b8,.95,.2);
+const crankMat=mat(0x66737d,.96,.22);
+const orange=mat(0xff9a16,.68,.2);
+const copper=mat(0xb66c35,.9,.25);
+
+const engine=new THREE.Group();
+scene.add(engine);
+
+/* =====================================================
+   HELPERS
+===================================================== */
+
+function add(mesh,parent=engine){
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
+}
+
+function box(w,h,d,material,pos,parent=engine){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ mesh.position.set(...pos);
+ return add(mesh,parent);
+}
+
+function cylinder(r1,r2,len,material,pos,rot=[0,0,0],parent=engine,segments=32){
+ const mesh=new THREE.Mesh(
+  new THREE.CylinderGeometry(r1,r2,len,segments),
+  material
+ );
+ mesh.position.set(...pos);
+ mesh.rotation.set(...rot);
+ return add(mesh,parent);
+}
+
+function sphere(r,material,pos,parent=engine){
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),material);
+ mesh.position.set(...pos);
+ return add(mesh,parent);
+}
+
+function torus(r,t,material,pos,rot=[0,0,0],parent=engine){
+ const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,64),material);
+ mesh.position.set(...pos);
+ mesh.rotation.set(...rot);
+ return add(mesh,parent);
+}
+
+function tube(points,r,material,parent=engine){
+ const curve=new THREE.CatmullRomCurve3(
+  points.map(p=>new THREE.Vector3(...p))
+ );
+ return add(new THREE.Mesh(
+  new THREE.TubeGeometry(curve,48,r,12,false),material
+ ),parent);
+}
+
+const Y_AXIS=new THREE.Vector3(0,1,0);
+
+function orientToAxis(group,axis){
+ group.quaternion.setFromUnitVectors(Y_AXIS,axis.clone().normalize());
+}
+
+/* =====================================================
+   CENTRAL ENGINE BLOCK
+===================================================== */
+
+const blockGroup=new THREE.Group();
+engine.add(blockGroup);
+
+box(2.05,1.65,3.55,iron,[0,-.05,0],blockGroup);
+box(2.18,.35,3.68,alloy,[0,-.88,0],blockGroup);
+box(1.82,.62,3.18,dark,[0,-1.35,0],blockGroup);
+box(1.58,.16,2.75,iron,[0,-1.75,0],blockGroup);
+
+/* Engine block reinforcement ribs */
+for(let z=-1.55;z<=1.56;z+=.38){
+ box(2.1,.06,.07,alloy,[0,-.55,z],blockGroup);
+}
+
+/* Lower transmission/bell housing */
+const lower=new THREE.Group();
+engine.add(lower);
+
+cylinder(.72,.84,.9,iron,[0,-2.05,0],[0,0,0],lower,64);
+cylinder(.56,.68,.55,dark,[0,-2.72,0],[0,0,0],lower,64);
+torus(.68,.035,alloy,[0,-2.38,0],[0,0,0],lower);
+
+for(let i=0;i<16;i++){
+ const a=i*Math.PI/8;
+ const x=Math.cos(a)*.68;
+ const z=Math.sin(a)*.68;
+ box(.09,.42,.09,alloy,[x,-2.05,z],lower);
+}
+
+/* =====================================================
+   CRANKSHAFT
+===================================================== */
+
+const crankCenter=new THREE.Vector3(0,-.43,0);
+const crankRadius=.22;
+const rodLength=1.48;
+const crankshaft=new THREE.Group();
+engine.add(crankshaft);
+
+/* Main shaft runs along the engine's Z axis. */
+cylinder(.105,.105,3.85,crankMat,[0,crankCenter.y,0],[Math.PI/2,0,0],crankshaft,40);
+
+for(let i=0;i<7;i++){
+ const z=-1.65+i*.55;
+ const web=new THREE.Group();
+ web.position.set(0,crankCenter.y,z);
+ crankshaft.add(web);
+
+ cylinder(.25,.25,.14,crankMat,[0,0,0],[Math.PI/2,0,0],web,36);
+ cylinder(.14,.14,.18,alloy,[0,0,.08],[Math.PI/2,0,0],web,32);
+}
+
+const crankPins=[];
+for(let i=0;i<6;i++){
+ const z=-1.38+i*.55;
+ const pin=cylinder(.075,.075,.40,chrome,[0,crankCenter.y,z],[Math.PI/2,0,0],crankshaft,24);
+ crankPins.push(pin);
+}
+
+/* =====================================================
+   TWO CYLINDER BANKS
+===================================================== */
+
+const bankGroups=[];
+const headCastings=[];
+const camCoverGroups=[];
+const intakeGroups=[];
+const exhaustGroups=[];
+const bankBasePositions=[];
+const bankBaseAngles=[];
+const bankDirections=[];
+const pistonSystems=[];
+
+const cylinderZ=Array.from({length:6},(_,i)=>-1.38+i*.55);
+
+for(const side of [-1,1]){
+
+ const bank=new THREE.Group();
+ bank.position.set(side*.70,.42,0);
+ bank.rotation.z=side*.48;
+ engine.add(bank);
+
+ bankGroups.push(bank);
+ bankBasePositions.push(bank.position.clone());
+ bankBaseAngles.push(side*.48);
+ bankDirections.push(new THREE.Vector3(side*.9,.9,0));
+
+ const axis=new THREE.Vector3(Math.sin(side*.48),Math.cos(side*.48),0).normalize();
+
+ /* Main head casting */
+ const head=new THREE.Group();
+ bank.add(head);
+ headCastings.push(head);
+
+ box(1.03,.65,3.52,iron,[0,.12,0],head);
+ box(1.10,.12,3.58,alloy,[0,.46,0],head);
+
+ /* Cylinder head bolts */
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+  for(const x of [-.42,.42]){
+   cylinder(.035,.035,.05,chrome,[x,.52,z],[Math.PI/2,0,0],head,12);
+  }
+ }
+
+ /* Camshaft and bearing details */
+ cylinder(.075,.075,3.2,chrome,[.28,.58,0],[Math.PI/2,0,0],head);
+ cylinder(.075,.075,3.2,chrome,[-.28,.58,0],[Math.PI/2,0,0],head);
+
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+  for(const x of [-.28,.28]){
+   torus(.065,.014,alloy,[x,.58,z],[Math.PI/2,0,0],head);
+  }
+ }
+
+ /* Independent red cam cover */
+ const cover=new THREE.Group();
+ bank.add(cover);
+ cover.position.set(0,.75,0);
+ camCoverGroups.push(cover);
+
+ box(.95,.22,3.46,red,[0,0,0],cover);
+ box(.82,.09,3.30,redDark,[0,.15,0],cover);
+ box(.70,.07,3.15,red,[0,.22,0],cover);
+
+ for(const x of [-.38,.38]){
+  box(.045,.05,3.2,alloy,[x,.27,0],cover);
+  for(let i=0;i<6;i++){
+   cylinder(.025,.025,.03,chrome,[x,.31,cylinderZ[i]],[Math.PI/2,0,0],cover,12);
+  }
+ }
+
+ box(.42,.035,.55,dark,[0,.27,0],cover);
+
+ /* Throttle bodies: six orange intake openings per bank */
+ const throttleGroup=new THREE.Group();
+ bank.add(throttleGroup);
+
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+
+  cylinder(.17,.17,.22,dark,[side*.30,.83,z],[0,0,0],throttleGroup,40);
+  torus(.155,.025,chrome,[side*.30,.95,z],[0,0,0],throttleGroup);
+
+  const butterfly=new THREE.Group();
+  butterfly.position.set(side*.30,.965,z);
+  throttleGroup.add(butterfly);
+
+  cylinder(.125,.125,.018,orange,[0,0,0],[0,0,0],butterfly,40);
+  box(.025,.012,.25,gold,[0,0,0],butterfly);
+
+  /* Injector body and nozzle */
+  cylinder(.035,.035,.16,gold,[side*.48,.72,z],[0,0,0],throttleGroup,16);
+  cylinder(.022,.022,.07,chrome,[side*.48,.62,z],[0,0,0],throttleGroup,16);
+ }
+
+ /* Fuel rail */
+ cylinder(.035,.035,3.3,gold,[side*.52,.76,0],[Math.PI/2,0,0],throttleGroup,16);
+
+ /* External exhaust headers */
+ const exhaust=new THREE.Group();
+ bank.add(exhaust);
+ exhaustGroups.push(exhaust);
+
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+  const s=side;
+
+  tube([
+   [s*.48,.10,z],
+   [s*.72,-.02,z],
+   [s*.98,-.32,z+.04],
+   [s*1.18,-.70,z+.08],
+   [s*1.22,-.98,z+.12]
+  ],.065,chrome,exhaust);
+
+  torus(.075,.018,copper,[s*1.22,-.98,z+.12],[Math.PI/2,0,0],exhaust);
+ }
+
+ /* Exhaust collector */
+ tube([
+  [side*1.22,-.98,-1.38],
+  [side*1.40,-1.13,-.85],
+  [side*1.40,-1.13,.0],
+  [side*1.22,-.98,1.38]
+ ],.11,alloy,exhaust);
+
+ /* Turbo/exhaust housing */
+ const turbo=new THREE.Group();
+ bank.add(turbo);
+ turbo.position.set(side*1.35,-.65,.25);
+ cylinder(.28,.28,.30,iron,[0,0,0],[Math.PI/2,0,0],turbo,40);
+ torus(.25,.045,chrome,[0,0,.17],[0,0,0],turbo);
+ cylinder(.12,.12,.34,dark,[0,0,.18],[Math.PI/2,0,0],turbo,32);
+}
+
+/* =====================================================
+   RED UPPER INTAKE MANIFOLD ASSEMBLIES
+===================================================== */
+
+const manifoldGroups=[];
+const manifoldBasePositions=[];
+
+for(const side of [-1,1]){
+ const manifold=new THREE.Group();
+ engine.add(manifold);
+
+ manifold.position.set(side*.70,2.15,0);
+ manifoldGroups.push(manifold);
+ manifoldBasePositions.push(manifold.position.clone());
+
+ /* Long red plenum body */
+ box(.82,.28,3.55,red,[0,0,0],manifold);
+ box(.72,.08,3.36,redDark,[0,.18,0],manifold);
+ box(.65,.045,3.18,alloy,[0,.235,0],manifold);
+
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+
+  cylinder(.09,.09,.20,chrome,[0,-.20,z],[0,0,0],manifold);
+  torus(.095,.018,gold,[0,-.095,z],[0,0,0],manifold);
+ }
+
+ for(const x of [-.31,.31]){
+  box(.035,.035,3.2,alloy,[x,.26,0],manifold);
+ }
+}
+
+/* =====================================================
+   CYLINDER LINERS AND PISTON SYSTEMS
+===================================================== */
+
+function makeLiner(axis,center){
+ const liner=new THREE.Group();
+ liner.position.copy(center);
+ orientToAxis(liner,axis);
+
+ /* Open steel cylinder sleeve */
+ const sleeve=new THREE.Mesh(
+  new THREE.CylinderGeometry(.205,.205,1.36,48,1,true),
+  linerMat
+ );
+ liner.add(sleeve);
+
+ /* Steel retaining lips at both ends */
+ for(const y of [-.66,.66]){
+  const lip=new THREE.Mesh(
+   new THREE.TorusGeometry(.205,.025,12,64),
+   chrome
+  );
+  lip.position.y=y;
+  liner.add(lip);
+ }
+
+ /* Visible liner retaining bands */
+ for(const y of [-.48,-.28,.28,.48]){
+  const band=new THREE.Mesh(
+   new THREE.TorusGeometry(.205,.012,10,64),
+   ringMat
+  );
+  band.position.y=y;
+  liner.add(band);
+ }
+
+ /* Inner rim */
+ for(const y of [-.66,.66]){
+  const rimRing=new THREE.Mesh(
+   new THREE.TorusGeometry(.184,.009,8,64),
+   alloy
+  );
+  rimRing.position.y=y;
+  liner.add(rimRing);
+ }
+
+ return add(liner);
+}
+
+function makePiston(){
+ const piston=new THREE.Group();
+
+ cylinder(.155,.15,.22,pistonMat,[0,0,0],[0,0,0],piston,48);
+
+ /* Three piston rings */
+ for(let i=0;i<3;i++){
+  torus(.153,.009,ringMat,[0,.065-i*.035,0],[Math.PI/2,0,0],piston);
+ }
+
+ /* Wrist pin */
+ cylinder(.043,.043,.34,alloy,[0,-.035,0],[0,0,Math.PI/2],piston,24);
+
+ /* Piston skirt */
+ cylinder(.135,.145,.10,dark,[0,-.13,0],[0,0,0],piston,40);
+
+ return add(piston);
+}
+
+function makeConnectingRod(){
+ const rod=new THREE.Group();
+
+ cylinder(.045,.052,1,rodMat,[0,0,0],[0,0,0],rod,20);
+
+ /* Big-end bearing */
+ torus(.105,.026,alloy,[0,-.5,0],[Math.PI/2,0,0],rod);
+ cylinder(.075,.075,.08,dark,[0,-.5,0],[Math.PI/2,0,0],rod,24);
+
+ /* Small-end bearing */
+ torus(.068,.022,chrome,[0,.5,0],[Math.PI/2,0,0],rod);
+ cylinder(.045,.045,.07,dark,[0,.5,0],[Math.PI/2,0,0],rod,24);
+
+ return add(rod);
+}
+
+for(const side of [-1,1]){
+ const axis=new THREE.Vector3(Math.sin(side*.48),Math.cos(side*.48),0).normalize();
+
+ for(let i=0;i<6;i++){
+  const z=cylinderZ[i];
+  const base=new THREE.Vector3(side*.70,.42,z);
+
+  /* The cylinder axis is the same as its bank's axis. */
+  const linerCenter=base.clone().add(axis.clone().multiplyScalar(1.30));
+  const liner=makeLiner(axis,linerCenter);
+
+  const piston=makePiston();
+  const rod=makeConnectingRod();
+
+  pistonSystems.push({
+   side,i,z,axis:axis.clone(),base,
+   phase:i*Math.PI/3+(side===1?Math.PI:0),
+   liner,piston,rod
+  });
+ }
+}
+
+/* =====================================================
+   SLIDER-CRANK MOTION
+===================================================== */
+
+function updatePistonTrain(theta){
+ for(const q of pistonSystems){
+  const a=theta+q.phase;
+
+  /* Crank pin rotates around the crankshaft centre. */
+  const crankPin=new THREE.Vector3(
+   crankRadius*Math.cos(a),
+   crankCenter.y+crankRadius*Math.sin(a),
+   q.z+(q.side*.13)
+  );
+
+  /* Solve the piston position along the cylinder axis,
+     keeping the connecting rod length constant. */
+  const fromBase=crankPin.clone().sub(q.base);
+  const along=fromBase.dot(q.axis);
+  const across=fromBase.clone().sub(q.axis.clone().multiplyScalar(along));
+  const radicand=Math.max(.01,rodLength*rodLength-across.lengthSq());
+  const travel=along+Math.sqrt(radicand);
+
+  const wrist=q.base.clone().add(q.axis.clone().multiplyScalar(travel));
+
+  /* Piston follows the cylinder axis. */
+  q.piston.position.copy(wrist);
+  orientToAxis(q.piston,q.axis);
+
+  /* Rod connects the crank pin to the piston wrist. */
+  const delta=wrist.clone().sub(crankPin);
+  const length=delta.length();
+
+  q.rod.position.copy(crankPin).add(wrist).multiplyScalar(.5);
+  orientToAxis(q.rod,delta.clone().normalize());
+
+  /* First child is rod shaft; next children are bearing details. */
+  q.rod.children[0].scale.y=length;
+  q.rod.children[1].position.y=-length*.5;
+  q.rod.children[2].position.y=-length*.5;
+  q.rod.children[3].position.y=length*.5;
+  q.rod.children[4].position.y=length*.5;
+ }
+}
+
+/* =====================================================
+   ACCESSORY DRIVE
+===================================================== */
+
+const rotating=[];
+
+function pulley(x,y,r,z=1.95){
+ const g=new THREE.Group();
+ g.position.set(x,y,z);
+ engine.add(g);
+
+ cylinder(r,r,.15,dark,[0,0,0],[Math.PI/2,0,0],g);
+ torus(r*.88,.035,alloy,[0,0,.09],[0,0,0],g);
+ cylinder(r*.58,r*.58,.17,iron,[0,0,.08],[Math.PI/2,0,0],g);
+ cylinder(r*.16,r*.16,.20,chrome,[0,0,.12],[Math.PI/2,0,0],g);
+
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3;
+  box(.035,r*.7,.035,alloy,[
+   Math.cos(a)*r*.4,
+   Math.sin(a)*r*.4,
+   .18
+  ],g);
+ }
+
+ rotating.push(g);
+ return g;
+}
+
+pulley(0,-.48,.49);
+pulley(-.91,.25,.29);
+pulley(.91,.25,.29);
+pulley(-1.02,-.53,.19);
+pulley(1.02,-.53,.19);
+
+tube([
+ [-1.02,-.53,2.04],
+ [-.91,.25,2.04],
+ [0,.28,2.04],
+ [.91,.25,2.04],
+ [1.02,-.53,2.04],
+ [0,-1.03,2.04],
+ [-1.02,-.53,2.04]
+],.065,rubber);
+
+/* =====================================================
+   DISPLAY FLOOR
+===================================================== */
+
+const floor=new THREE.Mesh(
+ new THREE.PlaneGeometry(200,200),
+ mat(0x080d13,.25,.82)
+);
+floor.rotation.x=-Math.PI/2;
+floor.position.y=-3.05;
+floor.receiveShadow=true;
+scene.add(floor);
+
+const grid=new THREE.GridHelper(40,80,0x263542,0x18232d);
+grid.position.y=-3.035;
+scene.add(grid);
+
+const platform=new THREE.Mesh(
+ new THREE.CylinderGeometry(2.65,2.75,.12,96),
+ mat(0x171f28,.7,.3)
+);
+platform.position.y=-2.98;
+platform.receiveShadow=true;
+scene.add(platform);
+
+torus(2.58,.018,mat(0x3c6474,.7,.25),[0,-2.91,0],[Math.PI/2,0,0]);
+
+/* =====================================================
+   X-RAY AND EXPLODED ASSEMBLY
+===================================================== */
+
+let xray=false;
+let exploded=false;
+
+const hiddenInCutaway=[
+ blockGroup,
+ ...headCastings
+];
+
+function updateVisibility(){
+ for(const part of hiddenInCutaway){
+  part.visible=!(xray||exploded);
+ }
+
+ /* Internal parts stay visible in both modes. */
+ for(const q of pistonSystems){
+  q.liner.visible=true;
+  q.piston.visible=true;
+  q.rod.visible=true;
+ }
+
+ crankshaft.visible=true;
+ lower.visible=true;
+
+ for(const bank of bankGroups)bank.visible=true;
+ for(const cover of camCoverGroups)cover.visible=true;
+ for(const manifold of manifoldGroups)manifold.visible=true;
+ for(const exhaust of exhaustGroups)exhaust.visible=true;
+}
+
+function updateExplosion(dt){
+ const alpha=Math.min(1,dt*2.3);
+
+ bankGroups.forEach((bank,i)=>{
+  const target=bankBasePositions[i].clone();
+  if(exploded){
+   target.addScaledVector(bankDirections[i],1.05);
+  }
+  bank.position.lerp(target,alpha);
+
+  const targetAngle=bankBaseAngles[i]+(exploded?(i===0?-.12:.12):0);
+  bank.rotation.z+=(targetAngle-bank.rotation.z)*alpha;
+ });
+
+ camCoverGroups.forEach((cover,i)=>{
+  const targetY=exploded?1.35:.75;
+  cover.position.y+=(targetY-cover.position.y)*alpha;
+ });
+
+ manifoldGroups.forEach((manifold,i)=>{
+  const target=manifoldBasePositions[i].clone();
+  if(exploded){
+   target.y+=1.15;
+   target.x+=(i===0?-.12:.12);
+  }
+  manifold.position.lerp(target,alpha);
+ });
+
+ updateVisibility();
+}
+
+document.querySelector('#explode').onclick=()=>{
+ exploded=!exploded;
+ document.querySelector('#explode').classList.toggle('active',exploded);
+};
+
+document.querySelector('#xray').onclick=()=>{
+ xray=!xray;
+ document.querySelector('#xray').classList.toggle('active',xray);
+ updateVisibility();
+};
+
+/* =====================================================
+   ENGINE AUDIO
+===================================================== */
+
+let running=false;
+let soundEnabled=true;
+let throttle=0;
+let rpm=0;
+let speed=0;
+let temp=78;
+let boost=0;
+let gear=0;
+
+let audioCtx=null;
+let engineGain=null;
+let osc1=null;
+let osc2=null;
+let filter=null;
+
+function initAudio(){
+ if(audioCtx)return;
+
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+
+ audioCtx=new AC();
+
+ const master=audioCtx.createGain();
+ master.gain.value=.65;
+ master.connect(audioCtx.destination);
+
+ engineGain=audioCtx.createGain();
+ engineGain.gain.value=0;
+ engineGain.connect(master);
+
+ const low=audioCtx.createOscillator();
+ const mid=audioCtx.createOscillator();
+ const high=audioCtx.createOscillator();
+
+ low.type='sawtooth';
+ mid.type='triangle';
+ high.type='square';
+
+ const lowGain=audioCtx.createGain();
+ const midGain=audioCtx.createGain();
+ const highGain=audioCtx.createGain();
+
+ lowGain.gain.value=.28;
+ midGain.gain.value=.14;
+ highGain.gain.value=.018;
+
+ const lowFilter=audioCtx.createBiquadFilter();
+ lowFilter.type='lowpass';
+ lowFilter.frequency.value=420;
+
+ const midFilter=audioCtx.createBiquadFilter();
+ midFilter.type='bandpass';
+ midFilter.frequency.value=900;
+ midFilter.Q.value=1.1;
+
+ low.connect(lowGain);
+ lowGain.connect(lowFilter);
+ lowFilter.connect(engineGain);
+
+ mid.connect(midGain);
+ midGain.connect(midFilter);
+ midFilter.connect(engineGain);
+
+ high.connect(highGain);
+ highGain.connect(engineGain);
+
+ low.start();
+ mid.start();
+ high.start();
+
+ const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);
+ const data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.3;
+
+ const noise=audioCtx.createBufferSource();
+ noise.buffer=buffer;
+ noise.loop=true;
+
+ const noiseFilter=audioCtx.createBiquadFilter();
+ noiseFilter.type='bandpass';
+ noiseFilter.frequency.value=500;
+
+ const noiseGain=audioCtx.createGain();
+ noiseGain.gain.value=.08;
+
+ noise.connect(noiseFilter);
+ noiseFilter.connect(noiseGain);
+ noiseGain.connect(engineGain);
+ noise.start();
+
+ osc1=low;
+ osc2=mid;
+ filter=lowFilter;
+
+ window.__v12Audio={high,midFilter,noiseFilter,noiseGain};
+}
+
+function updateAudio(){
+ if(!audioCtx||!engineGain)return;
+
+ const t=audioCtx.currentTime;
+ const firing=Math.max(18,rpm/10);
+ const v=window.__v12Audio;
+
+ osc1.frequency.setTargetAtTime(Math.max(24,firing*.5),t,.055);
+ osc2.frequency.setTargetAtTime(firing,t,.045);
+ v.high.frequency.setTargetAtTime(firing*2.02,t,.04);
+
+ filter.frequency.setTargetAtTime(260+rpm*.105,t,.08);
+ v.midFilter.frequency.setTargetAtTime(650+rpm*.19,t,.08);
+ v.noiseFilter.frequency.setTargetAtTime(350+rpm*.11,t,.10);
+
+ v.noiseGain.gain.setTargetAtTime(
+  running&&soundEnabled?.07+throttle*.0012:0,t,.12
+ );
+
+ engineGain.gain.setTargetAtTime(
+  running&&soundEnabled?.24+throttle*.0025:0,t,.10
+ );
+}
+
+function setRunning(value){
+ running=value;
+
+ if(value){
+  gear=1;
+  initAudio();
+  if(audioCtx?.state==='suspended')audioCtx.resume();
+ }else{
+  gear=0;
+  throttle=0;
+  document.querySelector('#throttle').value=0;
+  document.querySelector('#thval').textContent='0%';
+ }
+
+ updateAudio();
+}
+
+/* =====================================================
+   CONTROLS
+===================================================== */
+
+document.querySelector('#start').onclick=()=>{
+ setRunning(true);
+ document.querySelector('#start').classList.add('active');
+};
+
+document.querySelector('#stop').onclick=()=>{
+ setRunning(false);
+ document.querySelector('#start').classList.remove('active');
+};
+
+document.querySelector('#sound').onclick=()=>{
+ soundEnabled=!soundEnabled;
+
+ document.querySelector('#sound').textContent=
+  soundEnabled?'SOUND ON':'SOUND OFF';
+
+ document.querySelector('#sound').classList.toggle('active',soundEnabled);
+
+ if(soundEnabled&&running){
+  initAudio();
+  audioCtx?.resume();
+ }
+
+ updateAudio();
+};
+
+document.querySelector('#reset').onclick=()=>{
+ camera.position.set(7.8,5.4,11.5);
+ controls.target.set(0,.65,0);
+ controls.update();
+};
+
+document.querySelector('#throttle').addEventListener('input',e=>{
+ throttle=Number(e.target.value);
+ document.querySelector('#thval').textContent=throttle+'%';
+});
+
+addEventListener('keydown',e=>{
+ if(e.key==='Escape')setRunning(false);
+
+ if(e.key==='w'||e.key==='ArrowUp'){
+  throttle=Math.min(100,throttle+5);
+  document.querySelector('#throttle').value=throttle;
+  document.querySelector('#thval').textContent=throttle+'%';
+ }
+
+ if(e.key==='s'||e.key==='ArrowDown'){
+  throttle=Math.max(0,throttle-5);
+  document.querySelector('#throttle').value=throttle;
+  document.querySelector('#thval').textContent=throttle+'%';
+ }
+});
+
+/* =====================================================
+   ANIMATION
+===================================================== */
+
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.04);
+
+ if(running){
+  const target=900+throttle*78;
+  rpm+=(target-rpm)*Math.min(1,dt*2.4);
+
+  if(rpm>8200&&gear<6){
+   gear++;
+   rpm*=.76;
+  }
+
+  speed+=(
+   Math.max(0,(rpm-900)/8200)*gear*42-speed
+  )*dt*1.1;
+
+  boost=Math.max(0,(rpm-2500)/5000*1.25);
+  temp+=(78+throttle*.65-temp)*dt*.035;
+ }else{
+  rpm+=(0-rpm)*dt*2.5;
+  speed+=(0-speed)*dt*2;
+  boost=0;
+  temp+=(78-temp)*dt*.2;
+ }
+
+ const angle=clock.elapsedTime*(.5+rpm/900);
+
+ updatePistonTrain(angle);
+
+ rotating.forEach((p,i)=>{
+  p.rotation.z=angle*(i%2?-1:1)*(i===0?1:1.7);
+ });
+
+ updateExplosion(dt);
+ updateAudio();
+
+ document.querySelector('#rpm').textContent=Math.round(rpm).toLocaleString();
+ document.querySelector('#speed').textContent=Math.round(speed)+' KM/H';
+ document.querySelector('#gear').textContent=gear||'N';
+ document.querySelector('#load').textContent=Math.round(throttle)+'%';
+ document.querySelector('#boostsmall').textContent='BOOST '+boost.toFixed(1)+' bar';
+ document.querySelector('#temp').textContent='TEMP '+Math.round(temp)+' °C';
+ document.querySelector('#fuel').textContent='FUEL '+(running?(2+rpm/9000*13).toFixed(1):'0.0')+' L/hr';
+ document.querySelector('#boost').textContent='BOOST '+boost.toFixed(1)+' bar';
+ document.querySelector('#rpmfill').style.width=Math.min(100,rpm/9000*100)+'%';
+
+ controls.update();
+ renderer.render(scene,camera);
+}
+
+animate();
+
+/* =====================================================
+   RESIZE
+===================================================== */
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+});
+
+document.querySelector('#loading').style.display='none';
+</script>
 </body>
 </html>
