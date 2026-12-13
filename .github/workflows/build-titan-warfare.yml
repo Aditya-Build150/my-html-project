@@ -1,0 +1,78 @@
+name: Build Titan Warfare for GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "titan-warfare-source.zip"
+      - ".github/workflows/build-titan-warfare.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  export-web:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.5.2
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract Godot project
+        run: |
+          test -f titan-warfare-source.zip
+          mkdir -p /tmp/titan-warfare-project
+          unzip -q titan-warfare-source.zip -d /tmp/titan-warfare-project
+          test -f /tmp/titan-warfare-project/project.godot
+
+      - name: Configure Web export preset
+        run: |
+          cat > /tmp/titan-warfare-project/export_presets.cfg <<'EOF'
+          [preset.0]
+          name="Web"
+          platform="Web"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="../titan-warfare/index.html"
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          variant/extensions_support=false
+          vram_texture_compression/for_desktop=false
+          vram_texture_compression/for_mobile=false
+          html/export_icon=true
+          html/custom_html_shell=""
+          html/head_include=""
+          html/canvas_resize_policy=2
+          html/focus_canvas_on_start=true
+          html/experimental_virtual_keyboard=true
+          progressive_web_app/enabled=false
+          EOF
+
+      - name: Import project assets
+        run: godot --headless --editor --path /tmp/titan-warfare-project --import
+
+      - name: Export Web build
+        run: |
+          mkdir -p titan-warfare
+          godot --headless --path /tmp/titan-warfare-project --export-release "Web" "$GITHUB_WORKSPACE/titan-warfare/index.html"
+          touch titan-warfare/.nojekyll
+          test -s titan-warfare/index.html
+
+      - name: Commit exported game without touching other games
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add titan-warfare/
+          if git diff --cached --quiet; then
+            echo "No exported game changes to commit."
+          else
+            git commit -m "Build Titan Warfare web game"
+            git push
+          fi
